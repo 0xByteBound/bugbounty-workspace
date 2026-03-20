@@ -1,0 +1,109 @@
+# ── Secrets & credentials ─────────────────────────────────────────────────────
+.env
+.env.*
+*.env
+secrets.json
+credentials.json
+config.local.*
+auth.json
+
+# ── Session tokens & cookies (CRITICAL — never commit) ────────────────────────
+token_v2
+*token_v2*
+*session_token*
+*cookie_dump*
+*.cookies
+*.session
+
+# ── HAR files (contain real session data, IDs, cookies) ──────────────────────
+*.har
+recon/burp/
+recon/
+
+# ── Evidence / PoC screenshots (keep local only) ─────────────────────────────
+evidence/
+screenshots/
+poc_evidence/
+*.evidence/
+
+# ── API keys & tokens ─────────────────────────────────────────────────────────
+*api_key*
+*apikey*
+*api-key*
+*bearer*
+*secret_*
+*_secret*
+ghp_*
+sk_live_*
+pk_live_*
+AKIA*
+
+# ── Victim / target IDs (anonymize before commit) ─────────────────────────────
+victim-ids.txt
+notion-ids.txt
+*-ids.txt
+target-data/
+
+# ── AI Pentest Framework — model weights & outputs ────────────────────────────
+framework/models/
+models/
+*.safetensors
+*.bin
+*.pt
+*.onnx
+reports/enriched/
+reports/final/
+logs/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+dist/
+build/
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ── Node ──────────────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm/
+
+# ── OS & editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ── Recon tool outputs (raw — may contain sensitive data) ────────────────────
+*.xml.nmap
+nmap-*.xml
+nuclei-*.jsonl
+httpx-*.json
+gau-*.txt
+wayback-*.txt
+katana-*.js
+subfinder-*.txt
+
+# ── Burp project files ────────────────────────────────────────────────────────
+*.burp
+*.burp2
+burp-project*/
+
+# ── Temp & local notes ────────────────────────────────────────────────────────
+*.local
+*.tmp
+scratch/
+tmp/
+TODO.local.md
+notes.local.md

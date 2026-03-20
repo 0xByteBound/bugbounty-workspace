@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SimScale — Bug Bounty Mental Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #080c10;
+    --bg2: #0d1117;
+    --surface: #111820;
+    --border: #1e2d3d;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff6b;
+    --accent4: #c084fc;
+    --accent5: #ffd700;
+    --text: #c9d1d9;
+    --text-dim: #4a5568;
+    --red: #ff4757;
+    --orange: #ff6b35;
+    --yellow: #ffd700;
+    --green: #7fff6b;
+    --blue: #00d4ff;
+    --purple: #c084fc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 60px;
+  }
+
+  .header-tag {
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    opacity: 0.7;
+  }
+
+  .header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  .header h1 span {
+    color: var(--accent);
+  }
+
+  .header-sub {
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+  }
+
+  /* Phase divider */
+  .phase-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 48px 0 24px;
+  }
+
+  .phase-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 4px 12px;
+    border-radius: 2px;
+  }
+
+  .phase-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Cards grid */
+  .grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+  @media (max-width: 900px) {
+    .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: #2a3f55;
+  }
+
+  .card.blue::before { background: var(--blue); }
+  .card.orange::before { background: var(--orange); }
+  .card.green::before { background: var(--green); }
+  .card.purple::before { background: var(--purple); }
+  .card.red::before { background: var(--red); }
+  .card.yellow::before { background: var(--yellow); }
+
+  .card-icon {
+    font-size: 18px;
+    margin-bottom: 10px;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+  }
+
+  .card-title .badge {
+    display: inline-block;
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 2px;
+    margin-left: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    vertical-align: middle;
+    letter-spacing: 1px;
+  }
+
+  .badge.critical { background: rgba(255,71,87,0.2); color: var(--red); border: 1px solid rgba(255,71,87,0.3); }
+  .badge.high { background: rgba(255,107,53,0.2); color: var(--orange); border: 1px solid rgba(255,107,53,0.3); }
+  .badge.medium { background: rgba(255,215,0,0.15); color: var(--yellow); border: 1px solid rgba(255,215,0,0.3); }
+  .badge.info { background: rgba(0,212,255,0.1); color: var(--blue); border: 1px solid rgba(0,212,255,0.2); }
+  .badge.tool { background: rgba(192,132,252,0.15); color: var(--purple); border: 1px solid rgba(192,132,252,0.3); }
+
+  /* Items list */
+  .items {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .items li {
+    font-size: 11px;
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.5;
+  }
+
+  .items li::before {
+    content: '›';
+    color: var(--text-dim);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .items li .highlight {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .items li .warn { color: var(--orange); }
+  .items li .success { color: var(--green); }
+  .items li .danger { color: var(--red); }
+
+  /* Code block */
+  .code-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+    font-size: 10px;
+    color: #8b949e;
+    margin-top: 10px;
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+
+  .code-block .cmd { color: var(--green); }
+  .code-block .path { color: var(--blue); }
+  .code-block .comment { color: var(--text-dim); }
+  .code-block .string { color: var(--yellow); }
+
+  /* Flow arrow */
+  .flow-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 0;
+    color: var(--text-dim);
+    font-size: 18px;
+  }
+
+  /* Wide card */
+  .card.wide {
+    grid-column: 1 / -1;
+  }
+
+  /* Attack chain */
+  .chain {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .chain-step {
+    flex: 1;
+    min-width: 140px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 14px 12px;
+    position: relative;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .chain-step:not(:last-child)::after {
+    content: '→';
+    position: absolute;
+    right: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--accent);
+    font-size: 14px;
+    z-index: 2;
+  }
+
+  .chain-step:not(:first-child) {
+    margin-left: -1px;
+  }
+
+  .chain-step-label {
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+
+  .chain-step-content {
+    color: var(--text);
+  }
+
+  /* Severity indicator */
+  .sev-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .sev-chip {
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+
+  /* SDK section specific */
+  .api-file {
+    font-size: 10px;
+    color: var(--blue);
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.1);
+    border-radius: 3px;
+    padding: 2px 7px;
+    display: inline-block;
+    margin: 2px;
+  }
+
+  .section-title-main {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .section-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  /* Divider */
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 48px 0;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-tag">// bug bounty — intigriti</div>
+    <h1>SimScale <span>Attack</span> Map</h1>
+    <div class="header-sub">web · api · sdk — recon methodology</div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       LAYER 1 — WEB RECON via BURP SUITE
+  ══════════════════════════════════════════════════ -->
+  <div class="phase-divider">
+    <span class="phase-label" style="color:var(--blue);border:1px solid rgba(0,212,255,0.3);background:rgba(0,212,255,0.07)">Layer 01 — Web Recon · Burp Suite</span>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="grid grid-4">
+
+    <div class="card blue">
+      <div class="card-icon">🔐</div>
+      <div class="card-title">Auth & Session <span class="badge info">ENTRY POINT</span></div>
+      <ul class="items">
+        <li><span>Login flow — <span class="highlight">password + SSO</span></span></li>
+        <li><span>OAuth2 callbacks — <span class="highlight">state param</span>, redirect_uri</span></li>
+        <li><span>Session tokens — fixation, invalidation</span></li>
+        <li><span>Password reset — token entropy</span></li>
+        <li><span>2FA bypass attempts</span></li>
+        <li><span class="warn">API Key gen/revoke em /dashboard/api_keys</span></li>
+      </ul>
+      <div class="code-block">
+        <span class="comment"># Burp: interceptar</span><br>
+        <span class="path">POST /api/v1/auth/*</span><br>
+        <span class="path">GET  /dashboard/api_keys</span><br>
+        <span class="path">POST /oauth/callback</span>
+      </div>
+    </div>
+
+    <div class="card orange">
+      <div class="card-icon">📁</div>
+      <div class="card-title">Projects & Sharing <span class="badge high">IDOR SURFACE</span></div>
+      <ul class="items">
+        <li><span>Criar projeto → capturar <span class="highlight">project_id</span></span></li>
+        <li><span>Compartilhamento → invite por email</span></li>
+        <li><span>Share token — ainda válido após revogação?</span></li>
+        <li><span>Permissões de folder — horizontal privesc</span></li>
+        <li><span class="warn">Dois users: accountA e accountB</span></li>
+        <li><span>Spaces — member management</span></li>
+      </ul>
+      <div class="code-block">
+        <span class="path">PUT  /api/v1/projects/{id}/share</span><br>
+        <span class="path">GET  /api/v1/projects/{id}/members</span><br>
+        <span class="path">POST /api/v1/spaces/*/invite</span>
+      </div>
+    </div>
+
+    <div class="card green">
+      <div class="card-icon">⚙️</div>
+      <div class="card-title">Simulation Engine <span class="badge critical">BUSINESS CORE</span></div>
+      <ul class="items">
+        <li><span>Config de simulação → parâmetros numéricos</span></li>
+        <li><span><span class="highlight">Float extremos</span> — NaN, Infinity, negativos</span></li>
+        <li><span>Mesh density — valores absurdos (DoS)</span></li>
+        <li><span>Timestep / iterations — resource exhaustion</span></li>
+        <li><span>POST body → serialização → engine C#</span></li>
+        <li><span class="warn">Fronteira web↔engine = vetor principal</span></li>
+      </ul>
+      <div class="code-block">
+        <span class="path">POST /api/v1/simulations/</span><br>
+        <span class="path">POST /api/v1/simulations/{id}/start</span><br>
+        <span class="path">GET  /api/v1/simulations/{id}/status</span>
+      </div>
+    </div>
+
+    <div class="card purple">
+      <div class="card-icon">📐</div>
+      <div class="card-title">CAD & Geometry <span class="badge high">FILE UPLOAD</span></div>
+      <ul class="items">
+        <li><span>Upload CAD — formatos suportados</span></li>
+        <li><span>Arquivo malformado → parser overflow?</span></li>
+        <li><span>Path traversal em filename</span></li>
+        <li><span>CAD de outro user acessível?</span></li>
+        <li><span class="warn">Resultados de simulação privados</span></li>
+        <li><span>Export de resultados — IDOR via export ID</span></li>
+      </ul>
+      <div class="code-block">
+        <span class="path">POST /cad/*</span><br>
+        <span class="path">GET  /api/v1/projects/{id}/mesh</span><br>
+        <span class="path">POST /postprocessing/*</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Burp workflow -->
+  <div style="margin-top:16px;" class="grid grid-2">
+
+    <div class="card blue">
+      <div class="card-title">🎯 Burp — Setup Essencial</div>
+      <ul class="items">
+        <li><span><span class="highlight">Logger ativo</span> — captura tudo, não só proxy manual</span></li>
+        <li><span><span class="highlight">2 contas</span> — accountA + accountB simultâneas</span></li>
+        <li><span>Repeater por endpoint crítico</span></li>
+        <li><span>Match & Replace — injetar headers customizados</span></li>
+        <li><span>WebSocket history — simulações em tempo real</span></li>
+        <li><span>Rate limit: <span class="warn">max 2 req/s</span> — cuidado com Intruder</span></li>
+        <li><span>Usar header <span class="highlight">@intigriti.me</span> nos requests</span></li>
+      </ul>
+    </div>
+
+    <div class="card orange">
+      <div class="card-title">📦 Export → Framework</div>
+      <ul class="items">
+        <li><span>Proxy History → <span class="highlight">Save items → HAR</span></span></li>
+        <li><span>Salvar em <span class="highlight">recon/har/simscale_YYYY-MM-DD.har</span></span></li>
+        <li><span>HAR parser extrai: endpoints, payloads, headers, JS inline</span></li>
+        <li><span>Tokens/cookies → <span class="highlight">recon/logs/har_headers.log</span></span></li>
+        <li><span>Endpoints → <span class="highlight">recon/wayback/har_endpoints.txt</span></span></li>
+        <li><span>Katana apenas para <span class="warn">JS crawl profundo</span> se necessário</span></li>
+        <li><span>GAU apenas para <span class="warn">histórico de URLs antigas</span></span></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <hr>
+
+  <!-- ══════════════════════════════════════════════════
+       LAYER 2 — API
+  ══════════════════════════════════════════════════ -->
+  <div class="phase-divider">
+    <span class="phase-label" style="color:var(--orange);border:1px solid rgba(255,107,53,0.3);background:rgba(255,107,53,0.07)">Layer 02 — API Deep Dive</span>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="grid grid-3">
+
+    <div class="card orange">
+      <div class="card-icon">🔑</div>
+      <div class="card-title">Authorization <span class="badge critical">PRIORITY</span></div>
+      <ul class="items">
+        <li><span><span class="highlight">BOLA/IDOR</span> — project_id, simulation_id, mesh_id</span></li>
+        <li><span>Horizontal privesc entre contas</span></li>
+        <li><span>Vertical privesc — user→admin endpoints</span></li>
+        <li><span>Broken function level auth — métodos HTTP</span></li>
+        <li><span>JWT — alg:none, weak secret, claim manipulation</span></li>
+        <li><span class="warn">API keys de terceiros expostas no response?</span></li>
+      </ul>
+    </div>
+
+    <div class="card yellow" style="--yellow:#ffd700">
+      <div class="card-icon">🔄</div>
+      <div class="card-title">Business Logic <span class="badge high">HIGH VALUE</span></div>
+      <ul class="items">
+        <li><span>Revoke share → token ainda válido?</span></li>
+        <li><span>Deletar projeto → resultados acessíveis?</span></li>
+        <li><span>Free tier → acesso a features pagas?</span></li>
+        <li><span>Race condition em simulation start</span></li>
+        <li><span>Mass assignment — campos ocultos no JSON</span></li>
+        <li><span class="success">Encadeamento de bugs = Exceptional payout</span></li>
+      </ul>
+    </div>
+
+    <div class="card red">
+      <div class="card-icon">💉</div>
+      <div class="card-title">Input Validation <span class="badge high">BORDER C#</span></div>
+      <ul class="items">
+        <li><span>Parâmetros numéricos — NaN, ±Inf, MAX_INT</span></li>
+        <li><span>Strings longas em campos de config</span></li>
+        <li><span>Injection em nomes de projeto/folder</span></li>
+        <li><span>Content-Type confusion — XML vs JSON</span></li>
+        <li><span class="warn">Deserialização .NET — JSON.NET gadgets</span></li>
+        <li><span>XXE se algum endpoint aceitar XML</span></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- API endpoints mapa -->
+  <div style="margin-top:16px;" class="card wide orange">
+    <div class="card-title">📡 API Surface Map — SDK Confirmed Endpoints</div>
+    <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 14px;min-width:160px;">
+        <div style="font-size:9px;color:var(--orange);letter-spacing:1px;margin-bottom:6px;">PROJECTS</div>
+        <div class="api-file">ProjectsApi.cs</div>
+        <div class="api-file">FoldersApi.cs</div>
+        <div class="api-file">ProjectPermissionsApi.cs</div>
+        <div class="api-file">SpacePermissionsApi.cs</div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 14px;min-width:160px;">
+        <div style="font-size:9px;color:var(--green);letter-spacing:1px;margin-bottom:6px;">SIMULATION</div>
+        <div class="api-file">SimulationsApi.cs</div>
+        <div class="api-file">SimulationRunsApi.cs</div>
+        <div class="api-file">SimulationResultExportsApi.cs</div>
+        <div class="api-file">MeshOperationsApi.cs</div>
+        <div class="api-file">MeshesApi.cs</div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 14px;min-width:160px;">
+        <div style="font-size:9px;color:var(--blue);letter-spacing:1px;margin-bottom:6px;">GEOMETRY</div>
+        <div class="api-file">GeometriesApi.cs</div>
+        <div class="api-file">GeometryImportsApi.cs</div>
+        <div class="api-file">MaterialsApi.cs</div>
+        <div class="api-file">PostprocessingApi.cs</div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 14px;min-width:160px;">
+        <div style="font-size:9px;color:var(--purple);letter-spacing:1px;margin-bottom:6px;">AI / REPORTS</div>
+        <div class="api-file">AIModelsApi.cs</div>
+        <div class="api-file">ReportsApi.cs</div>
+        <div style="font-size:10px;color:var(--purple);margin-top:6px;">⚠ menos auditado</div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 14px;min-width:160px;">
+        <div style="font-size:9px;color:var(--yellow);letter-spacing:1px;margin-bottom:6px;">MODELS (1054+)</div>
+        <div class="api-file">AbsoluteConvergence*.cs</div>
+        <div class="api-file">AbsoluteHarmonic*.cs</div>
+        <div class="api-file">AMIRotatingZone.cs</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:6px;">commits recentes → ativo</div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- ══════════════════════════════════════════════════
+       LAYER 3 — SDK
+  ══════════════════════════════════════════════════ -->
+  <div class="phase-divider">
+    <span class="phase-label" style="color:var(--purple);border:1px solid rgba(192,132,252,0.3);background:rgba(192,132,252,0.07)">Layer 03 — SDK Audit · C# / .NET</span>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="grid grid-3">
+
+    <div class="card purple">
+      <div class="card-icon">🔍</div>
+      <div class="card-title">GitHub Repo Audit</div>
+      <ul class="items">
+        <li><span><span class="highlight">git log -p</span> — secrets em commits antigos</span></li>
+        <li><span>.env, appsettings.json hardcoded?</span></li>
+        <li><span>Endpoints internos em unit tests</span></li>
+        <li><span>Credenciais de staging em test fixtures</span></li>
+        <li><span>Versões de dependências → CVE lookup</span></li>
+        <li><span class="warn">1054+ models = schema completo da API</span></li>
+      </ul>
+      <div class="code-block">
+        <span class="comment"># Extrair endpoints dos models</span><br>
+        <span class="cmd">grep -rh</span> <span class="string">"[Route\|HttpGet\|HttpPost"</span><br>
+        <span class="path">src/ > recon/wayback/sdk_routes.txt</span>
+      </div>
+    </div>
+
+    <div class="card purple">
+      <div class="card-icon">⚠️</div>
+      <div class="card-title">C# Deserialization <span class="badge critical">HIGH RISK</span></div>
+      <ul class="items">
+        <li><span><span class="highlight">Newtonsoft.Json</span> — TypeNameHandling gadgets</span></li>
+        <li><span><span class="highlight">System.Text.Json</span> — mais restrito, mas testar</span></li>
+        <li><span>Campos $type no JSON body</span></li>
+        <li><span>Model binding — mass assignment via extra fields</span></li>
+        <li><span class="warn">OpenAPI generator → pode ter quirks</span></li>
+        <li><span>AbsoluteConvergence models → numéricos críticos</span></li>
+      </ul>
+    </div>
+
+    <div class="card purple">
+      <div class="card-icon">🤖</div>
+      <div class="card-title">AIModelsApi <span class="badge medium">NOVO SURFACE</span></div>
+      <ul class="items">
+        <li><span>Endpoint mais recente = menos testado</span></li>
+        <li><span>Prompt injection se houver input livre</span></li>
+        <li><span>Acesso a modelos de AI de outros usuários?</span></li>
+        <li><span>Rate limiting implementado?</span></li>
+        <li><span class="success">Pouca competição = menor chance de duplicata</span></li>
+        <li><span>Correlacionar com fluxos capturados no Burp</span></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <hr>
+
+  <!-- ══════════════════════════════════════════════════
+       ATTACK CHAIN — HIGH VALUE
+  ══════════════════════════════════════════════════ -->
+  <div class="phase-divider">
+    <span class="phase-label" style="color:var(--red);border:1px solid rgba(255,71,87,0.3);background:rgba(255,71,87,0.07)">High Value Attack Chain — Exceptional Target</span>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="card wide red">
+    <div class="card-title">⛓️ Chain → Account Takeover / Data Exfiltration <span class="badge critical">€4K–6K</span></div>
+    <div class="chain" style="margin-top:16px;">
+      <div class="chain-step">
+        <div class="chain-step-label" style="color:var(--blue)">Step 1</div>
+        <div class="chain-step-content">
+          <strong style="color:#fff">Burp Logger</strong><br>
+          Capturar SSO OAuth flow<br>
+          Interceptar <span style="color:var(--blue)">state + code</span><br>
+          Testar state fixo/previsível
+        </div>
+      </div>
+      <div class="chain-step">
+        <div class="chain-step-label" style="color:var(--orange)">Step 2</div>
+        <div class="chain-step-content">
+          <strong style="color:#fff">Share Token</strong><br>
+          Compartilhar projeto A→B<br>
+          Revogar acesso<br>
+          Testar token expirado
+        </div>
+      </div>
+      <div class="chain-step">
+        <div class="chain-step-label" style="color:var(--yellow)">Step 3</div>
+        <div class="chain-step-content">
+          <strong style="color:#fff">IDOR Probe</strong><br>
+          accountB acessa<br>
+          <span style="color:var(--blue)">/projects/{A_id}/mesh</span><br>
+          <span style="color:var(--blue)">/simulations/{A_id}</span>
+        </div>
+      </div>
+      <div class="chain-step">
+        <div class="chain-step-label" style="color:var(--green)">Step 4</div>
+        <div class="chain-step-content">
+          <strong style="color:#fff">SDK Deserialization</strong><br>
+          Injetar campos extras<br>
+          Testar $type no body<br>
+          AbsoluteConvergence NaN
+        </div>
+      </div>
+      <div class="chain-step">
+        <div class="chain-step-label" style="color:var(--red)">Impact</div>
+        <div class="chain-step-content">
+          <strong style="color:var(--red)">Critical</strong><br>
+          Acesso a dados CAD<br>
+          proprietários de<br>
+          outros usuários
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- ══════════════════════════════════════════════════
+       FRAMEWORK PIPELINE
+  ══════════════════════════════════════════════════ -->
+  <div class="phase-divider">
+    <span class="phase-label" style="color:var(--green);border:1px solid rgba(127,255,107,0.3);background:rgba(127,255,107,0.07)">AI Framework Pipeline</span>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="grid grid-2">
+
+    <div class="card green">
+      <div class="card-title">📂 Input Sources → recon/</div>
+      <ul class="items">
+        <li><span><span class="highlight">recon/har/</span> — Burp Suite export (.har)</span></li>
+        <li><span><span class="highlight">recon/js/</span> — JS do repo + katana se necessário</span></li>
+        <li><span><span class="highlight">recon/wayback/</span> — endpoints extraídos do SDK</span></li>
+        <li><span><span class="highlight">recon/logs/</span> — git secrets + Burp headers</span></li>
+        <li><span><span class="highlight">recon/cve/</span> — NVD lookup das deps .NET</span></li>
+        <li><span><span class="highlight">recon/payloads/</span> — payloads customizados p/ CAE</span></li>
+        <li><span class="warn">GAU apenas para URLs históricas de simscale.com</span></li>
+      </ul>
+    </div>
+
+    <div class="card green">
+      <div class="card-title">🧠 AI Encoders → VulnGraph</div>
+      <ul class="items">
+        <li><span><span class="highlight">SecureBERT</span> → risk score de banners/headers Burp</span></li>
+        <li><span><span class="highlight">SecureBERT-NER</span> → extrai CVEs das deps, IPs, TTPs</span></li>
+        <li><span><span class="highlight">CodeBERT</span> → analisa payloads do HAR por maliciousness</span></li>
+        <li><span><span class="highlight">GraphCodeBERT</span> → sinks XSS/SQLi no JS do repo</span></li>
+        <li><span><span class="success">VulnGraph encadeia</span> → escalona severidade automaticamente</span></li>
+        <li><span>Report HTML → base para PoC documentada</span></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- footer -->
+  <div style="text-align:center;margin-top:60px;padding-top:24px;border-top:1px solid var(--border);">
+    <div style="font-size:10px;color:var(--text-dim);letter-spacing:2px;">
+      SIMSCALE · INTIGRITI · AUTHORIZED TESTING ONLY · @intigriti.me
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

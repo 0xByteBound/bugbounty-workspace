@@ -1,0 +1,27 @@
+cd ~/bugbounty-workspace/assets/bugbounty-ai
+cat > .gitignore << 'EOF'
+# Model weights — ~2GB, nunca commitar
+models/
+*.safetensors
+*.bin
+*.pt
+*.onnx
+*.pkl
+
+# Recon outputs — dados sensíveis
+recon/
+
+# Logs e reports gerados
+logs/
+reports/enriched/
+reports/final/
+
+# Runtime
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# HAR files
+*.har
+EOF
